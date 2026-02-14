@@ -7,7 +7,7 @@ usage() {
   echo "Usage: $0 [options]"
   echo "Options:"
   echo "  -a|--arch <architecture>  - Specify the architecture to build. (Default: GENERIC_CPU3)"
-  echo "  --branch <LTS|MAIN>       - Specify the Xanmod kernel branch to build.  (Default: MAIN)"
+  echo "  --branch <LTS|MAIN>       - Specify the CachyOS kernel branch to build.  (Default: MAIN)"
   echo "  --no-download             - Don't download kernel source, assume it's already in ./linux"
   echo "  -h|--help                 - Show this help message."
 }
@@ -26,11 +26,6 @@ while true; do
     '-b'|'--branch')
       BRANCH="$2"
       shift 2
-      # check if branch is LTS or MAIN
-      if [ "$BRANCH" != "LTS" ] && [ "$BRANCH" != "MAIN" ]; then
-        echo "Invalid branch: $BRANCH"
-        exit 2
-      fi
       continue
       ;;
     '-a'|'--arch')
@@ -64,28 +59,35 @@ ARCH=${ARCH:-GENERIC_CPU3}
 BRANCH=${BRANCH:-MAIN}
 SKIP_DOWNLOAD=${SKIP_DOWNLOAD:-NO}
 
+# Determine the type (MAIN or LTS) for patches and configs
+if [ "$BRANCH" = "LTS" ] || [ "$BRANCH" = "MAIN" ]; then
+  TYPE="MAIN"
+elif [[ "$BRANCH" == *"lts"* ]]; then
+  TYPE="LTS"
+else
+  TYPE="MAIN"
+fi
+
 if [ "$SKIP_DOWNLOAD" = "NO" ]; then
-  CURL_UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0"
-  VERSION_BRANCH=$(curl -s https://xanmod.org/ -A "$CURL_UA" | sed -n "/$BRANCH/{n;n;s/.*<td>\([0-9]\+\.[0-9]\+\)<\/td>.*/\1/p}")
-  XANMOD_REPO="https://gitlab.com/xanmod/linux.git"
-  echo "Fetching Xanmod $BRANCH($VERSION_BRANCH) source..."
-  git clone $XANMOD_REPO -b $VERSION_BRANCH --depth 1 linux
+  CACHYOS_REPO="https://github.com/CachyOS/linux.git"
+  echo "Fetching CachyOS $BRANCH source..."
+  git clone $CACHYOS_REPO -b $BRANCH --depth 1 linux
 fi
 
 if [ ! -d linux ]; then
-  echo "Xanmod $BRANCH source not found. Probably git clone failed."
+  echo "CachyOS $BRANCH source not found. Probably git clone failed."
   exit 1
 fi
 
 cd linux
 PATCH_DIR=${PATCH_DIR:-"../patches"}
-../scripts/apply-patches.py "$PATCH_DIR" "$BRANCH"
+../scripts/apply-patches.py "$PATCH_DIR" "$TYPE"
 if [ $? -ne 0 ]; then
   echo "Failed to apply patches. Please check the patch directory and try again."
   exit 1
 fi
 
-cp ../configs/config-wsl.$BRANCH .config
+cp ../configs/config-wsl.$TYPE .config
 make LLVM=1 LLVM_IAS=1 olddefconfig
 
 # avoid override warning for duplicate arch flags

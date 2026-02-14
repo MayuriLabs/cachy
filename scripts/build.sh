@@ -3,7 +3,7 @@
 usage() {
 	echo "Usage: build.sh [options]"
 	echo "Options:"
-	echo "  -b|--branch <LTS|MAIN>  - Specify the Xanmod kernel branch to build.  (Default: MAIN)"
+	echo "  -b|--branch <LTS|MAIN>  - Specify the CachyOS kernel branch to build.  (Default: MAIN)"
 	echo "  -j|--jobs <num>         - Specify the number of jobs to use for parallel compilation.  (Default: $(nproc))"
 	echo "  -h                      - Show this help message."
 }
@@ -23,11 +23,6 @@ while true; do
 	'-b'|'--branch')
 		BRANCH="$2"
 		shift 2
-		# check if branch is LTS or MAIN
-		if [ "$BRANCH" != "LTS" ] && [ "$BRANCH" != "MAIN" ]; then
-          echo "Invalid branch: $BRANCH"
-          exit 2
-        fi
 		continue
 		;;
 	'-j'|'--jobs')
@@ -53,14 +48,23 @@ done
 # Default values
 BRANCH=${BRANCH:-MAIN}
 
+# Determine the type (MAIN or LTS) for build flags
+if [ "$BRANCH" = "LTS" ] || [ "$BRANCH" = "MAIN" ]; then
+  TYPE="$BRANCH"
+elif [[ "$BRANCH" == *"lts"* ]]; then
+  TYPE="LTS"
+else
+  TYPE="MAIN"
+fi
+
 LOGICAL_CORES=${LOGICAL_CORES:-$(nproc)}
 
 #
 # Compile
 #
 echo -e "Using $LOGICAL_CORES jobs for $BRANCH build..."
-if [ "$BRANCH" = "MAIN" ]; then
+if [ "$TYPE" = "MAIN" ]; then
 	make CC='ccache clang -Qunused-arguments -fcolor-diagnostics' LLVM=1 LLVM_IAS=1 -j$LOGICAL_CORES
-elif [ "$BRANCH" = "LTS" ]; then
+elif [ "$TYPE" = "LTS" ]; then
 	make LLVM=1 LLVM_IAS=1 -j$LOGICAL_CORES
 fi

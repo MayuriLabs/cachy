@@ -1,17 +1,16 @@
 name: MAIN
 
 on:
-  push:
-    branches: [ main ]
-  pull_request:
-    branches: [ main ]
   workflow_dispatch:
-    # manual trigger
-  schedule:
-    - cron: '0 14 * * *'
+    inputs:
+      branch:
+        description: "Branch to build"
+        required: true
+        default: "6.18/cachy"
+    
 
 jobs:
   build-main:
     uses: ./.github/workflows/build-core.yml
     with:
-      branch: MAIN
+      branch: ${{ inputs.branch }}
